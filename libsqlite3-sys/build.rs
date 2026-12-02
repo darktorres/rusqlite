@@ -174,7 +174,6 @@ mod build_bundled {
             .flag("-DSQLITE_ENABLE_DBSTAT_VTAB")
             .flag("-DSQLITE_ENABLE_FTS3")
             .flag("-DSQLITE_ENABLE_FTS3_PARENTHESIS")
-            .flag("-DSQLITE_ENABLE_FTS5")
             .flag("-DSQLITE_ENABLE_JSON1")
             .flag("-DSQLITE_ENABLE_LOAD_EXTENSION=1")
             .flag("-DSQLITE_ENABLE_RTREE")
@@ -338,11 +337,19 @@ mod build_bundled {
         println!("cargo:rerun-if-env-changed=SQLITE_MAX_COLUMN");
 
         // The `photo-gallery-defaults` feature: no process-wide memory statistics (every allocation takes one global
-        // mutex while they are on), and a lookaside of 200 slots of 1200 bytes. They come before `LIBSQLITE3_FLAGS`, so
+        // mutex while they are on), a lookaside of 200 slots of 1200 bytes, and no temporary storage in memory (the
+        // catalog's temp tables are on disk whatever a connection's pragma says). They come before `LIBSQLITE3_FLAGS`, so
         // that variable can still override them.
+        //
+        // FTS5 is not compiled into this feature's build: nothing in the photo gallery uses it yet, and a crafted catalog
+        // file reaches the FTS5 code even with `trusted_schema` off. A build that needs it (the names index) adds
+        // `-DSQLITE_ENABLE_FTS5` through `LIBSQLITE3_FLAGS`. Other builds of this fork keep it.
         if env::var_os("CARGO_FEATURE_PHOTO_GALLERY_DEFAULTS").is_some() {
             cfg.flag("-DSQLITE_DEFAULT_MEMSTATUS=0");
             cfg.flag("-DSQLITE_DEFAULT_LOOKASIDE=1200,200");
+            cfg.flag("-DSQLITE_TEMP_STORE=0");
+        } else {
+            cfg.flag("-DSQLITE_ENABLE_FTS5");
         }
 
         if let Ok(extras) = env::var("LIBSQLITE3_FLAGS") {
