@@ -382,10 +382,14 @@ mod build_bundled {
         // FTS5 is not compiled into this feature's build: nothing in the photo gallery uses it yet, and a crafted catalog
         // file reaches the FTS5 code even with `trusted_schema` off. A build that needs it (the names index) adds
         // `-DSQLITE_ENABLE_FTS5` through `LIBSQLITE3_FLAGS`. Other builds of this fork keep it.
+        //
+        // The snapshot calls (`sqlite3_snapshot_get`, `_open`, `_free`) are compiled in: the gallery's list is read by several
+        // connections, and each opens the state the first one began at, so the list is of one state of the catalog.
         if env::var_os("CARGO_FEATURE_PHOTO_GALLERY_DEFAULTS").is_some() {
             cfg.flag("-DSQLITE_DEFAULT_MEMSTATUS=0");
             cfg.flag("-DSQLITE_DEFAULT_LOOKASIDE=1200,200");
             cfg.flag("-DSQLITE_TEMP_STORE=0");
+            cfg.flag("-DSQLITE_ENABLE_SNAPSHOT");
         } else {
             cfg.flag("-DSQLITE_ENABLE_FTS5");
         }
